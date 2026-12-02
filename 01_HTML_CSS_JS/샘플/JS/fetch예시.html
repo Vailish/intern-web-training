@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>fetch 예시 - 외부 API 호출하기</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 24px 16px;
+            line-height: 1.6;
+            color: #222;
+        }
+        h1 { font-size: 1.6rem; }
+        section {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: #fff;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        button.danger { background: #dc2626; }
+        /* disabled 상태일 때 회색으로 보여서 "지금은 누를 수 없음"을 알려줍니다. */
+        button:disabled { background: #9ca3af; cursor: not-allowed; }
+        .status { margin-top: 12px; font-weight: bold; }
+        .status.error { color: #dc2626; }
+        .status.ok { color: #16a34a; }
+        #cat-img {
+            display: block;
+            max-width: 100%;
+            max-height: 360px;
+            margin-top: 12px;
+            border-radius: 8px;
+        }
+        pre {
+            background: #f3f4f6;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;   /* 긴 JSON이 화면 밖으로 나가지 않도록 가로 스크롤 */
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐱 fetch로 외부 API 호출하기</h1>
+    <p>
+        버튼을 누르면 JavaScript가 <strong>다른 서버(The Cat API)</strong>에 요청을 보내고,
+        돌아온 <strong>JSON</strong>을 읽어서 화면을 바꿉니다. 페이지는 새로고침되지 않습니다.
+        <br>F12 → <strong>Network</strong> 탭을 열어 두고 눌러 보세요.
+    </p>
+
+    <!-- ===================== 1. 정상 호출 ===================== -->
+    <section>
+        <h2>1. 고양이 사진 불러오기</h2>
+        <button id="load-btn" type="button">사진 불러오기</button>
+        <p id="cat-status" class="status"></p>
+        <img id="cat-img" alt="" hidden>
+        <h3>서버가 보내준 원본 JSON</h3>
+        <pre id="raw-json">(아직 요청하지 않았습니다)</pre>
+    </section>
+
+    <!-- ===================== 2. 일부러 실패 ===================== -->
+    <section>
+        <h2>2. 일부러 실패시켜 보기</h2>
+        <p>실무에서는 성공보다 <strong>실패를 어떻게 처리하느냐</strong>가 더 중요합니다.</p>
+        <button id="not-found-btn" class="danger" type="button">없는 주소 요청 (404)</button>
+        <button id="bad-host-btn" class="danger" type="button">없는 서버 요청 (네트워크 오류)</button>
+        <p id="error-status" class="status"></p>
+    </section>
+
+    <script>
+        // ------------------------------------------------------------------
+        // 공통 함수: URL을 받아 JSON을 돌려줍니다. 실패하면 Error를 던집니다.
+        // ------------------------------------------------------------------
+        // async 함수 안에서는 await로 "응답이 올 때까지 기다렸다가" 다음 줄을 실행할 수 있습니다.
+        async function getJson(url) {
+            // AbortSignal.timeout(5000): 5초 안에 응답이 없으면 요청을 취소합니다.
+            // 타임아웃이 없으면 서버가 응답하지 않을 때 화면이 영원히 "불러오는 중"에 멈춥니다.
+            const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+
+            // ⚠️ fetch는 404, 500 같은 "HTTP 에러"에서는 예외를 던지지 않습니다!
+            //    응답 자체는 "도착"했기 때문입니다. 그래서 res.ok(200~299인지)를 직접 확인해야 합니다.
+            if (!res.ok) {
+                throw new Error(`서버가 에러로 응답했습니다: HTTP ${res.status}`);
+            }
+            return res.json();  // 응답 본문(문자열)을 자바스크립트 객체/배열로 변환
+        }
+
+        // 에러 객체를 사람이 읽을 수 있는 한국어 문장으로 바꿉니다.
+        function toMessage(err) {
+            if (err.name === 'TimeoutError') return '응답이 5초 넘게 없어서 요청을 취소했습니다.';
+            // 서버에 아예 닿지 못하면(주소 없음, 인터넷 끊김, CORS 차단) TypeError가 납니다.
+            if (err instanceof TypeError) return '서버에 연결하지 못했습니다. (주소 오류 / 인터넷 끊김 / CORS 차단)';
+            return err.message;
+        }
+
+        // ------------------------------------------------------------------
+        // 1. 정상 호출
+        // ------------------------------------------------------------------
+        const loadBtn = document.getElementById('load-btn');
+        const catStatus = document.getElementById('cat-status');
+        const catImg = document.getElementById('cat-img');
+        const rawJson = document.getElementById('raw-json');
+
+        loadBtn.addEventListener('click', async () => {
+            // 요청 중에는 버튼을 막아서 "연타 → 요청 여러 번" 을 방지합니다.
+            loadBtn.disabled = true;
+            catStatus.className = 'status';
+            catStatus.textContent = '불러오는 중...';
+
+            try {
+                const data = await getJson('https://api.thecatapi.com/v1/images/search');
+                // 응답 예: [ { "id": "abc", "url": "https://...jpg", "width": 800, "height": 600 } ]
+                // → 배열이므로 [0]으로 첫 번째 객체를 꺼냅니다.
+                const cat = data[0];
+
+                rawJson.textContent = JSON.stringify(data, null, 2);  // 들여쓰기 2칸으로 보기 좋게
+                catImg.src = cat.url;
+                catImg.alt = `고양이 사진 (id: ${cat.id})`;
+                catImg.hidden = false;
+
+                catStatus.className = 'status ok';
+                catStatus.textContent = `성공! (${cat.width} × ${cat.height})`;
+            } catch (err) {
+                console.error(err);
+                catStatus.className = 'status error';
+                catStatus.textContent = toMessage(err);
+            } finally {
+                // finally: 성공하든 실패하든 반드시 실행됩니다. 버튼을 다시 살려 줍니다.
+                loadBtn.disabled = false;
+            }
+        });
+
+        // ------------------------------------------------------------------
+        // 2. 일부러 실패
+        // ------------------------------------------------------------------
+        const errorStatus = document.getElementById('error-status');
+
+        async function tryAndShow(url) {
+            errorStatus.className = 'status';
+            errorStatus.textContent = '요청 중...';
+            try {
+                await getJson(url);
+                errorStatus.className = 'status ok';
+                errorStatus.textContent = '어라? 성공했습니다.';
+            } catch (err) {
+                console.error(err);
+                errorStatus.className = 'status error';
+                errorStatus.textContent = `${toMessage(err)}  [${err.name}]`;
+            }
+        }
+
+        document.getElementById('not-found-btn').addEventListener('click', () => {
+            tryAndShow('https://api.thecatapi.com/v1/this-path-does-not-exist');
+        });
+        document.getElementById('bad-host-btn').addEventListener('click', () => {
+            // .invalid 는 "절대 존재하지 않는 도메인"으로 국제 표준(RFC 2606)이 예약해 둔 이름입니다.
+            tryAndShow('https://no-such-server.invalid/api');
+        });
+    </script>
+</body>
+</html>

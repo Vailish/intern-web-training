@@ -1,10 +1,20 @@
-# CSS 기초 정리
-- [TIL정리내용 - 02_CSS기본](https://github.com/Vailish/TIL/blob/master/01_Language/02_HTML%26CSS/02_CSS%EA%B8%B0%EB%B3%B8.md)
-- [TIL정리내용 - 02_CSS기본](https://github.com/Vailish/TIL/blob/master/01_Language/02_HTML%26CSS/03_flexbox.md)
-- [MDN - HTML](https://developer.mozilla.org/ko/docs/Web/CSS)
-- [flex방식 연습 - Flexbox Froggy](https://flexboxfroggy.com/#ko)
-- [grid방식 연습 - gridgarden](https://cssgridgarden.com/#ko)
-- [bootstrap](https://getbootstrap.com/)
+# 02. CSS — 모양과 배치
+
+> 🎯 목표: 같은 HTML을 **float → flexbox → grid** 로 배치해 보며 차이를 체감하고,
+> "**내가 쓴 스타일이 왜 안 먹지?**" 를 개발자 도구와 **명시도(Specificity)** 로 스스로 해결할 수 있게 된다.
+
+---
+
+## 도입 — 이런 질문에 답할 수 있나요?
+
+- `color: blue` 를 분명히 썼는데 글자가 계속 빨간색이다. **누가 이긴 걸까?**
+- `width: 300px` 로 줬는데 실제로 재 보면 344px이다. **왜?**
+- 메뉴를 가로로 나란히 놓고 싶다. float, flex, grid 중 **무엇을** 써야 하나?
+- PC에선 예쁜데 휴대폰에서 보면 다 깨진다. **어떻게 화면 크기마다 다르게** 하지?
+
+> 📂 이 문서의 실습 파일: [샘플/CSS/](./샘플/CSS/) — 01_float → 02_flexbox → 03_grid → 05_bootstrap적용 순서로 열어 보세요.
+> 네 파일 모두 **내용은 똑같고 배치 방식만** 다릅니다.
+
 ---
 
 ## 1. CSS란?
@@ -60,6 +70,55 @@ CSS(Cascading Style Sheets)는 HTML로 작성된 문서의 **모양(디자인)**
 .nav > li {}     /* nav의 직계 자식 li */
 a:hover {}       /* 마우스를 올렸을 때 */
 ```
+
+---
+
+## 3-1. 명시도(Specificity) — 규칙끼리 싸우면 누가 이기나 ⭐
+
+같은 요소에 여러 규칙이 걸리면 브라우저는 다음 순서로 승자를 정합니다.
+
+1. **`!important`** 가 붙은 규칙 (최후의 수단 — 아래 함정 참고)
+2. **명시도 점수**가 높은 규칙
+3. 점수가 같으면 **나중에 쓴 규칙** (이게 Cascading, "위에서 아래로 흐른다"의 뜻)
+
+명시도는 **(인라인, id, class, 태그)** 4자리 점수로 비교합니다. **왼쪽 자리가 하나라도 크면 이깁니다.**
+
+| 선택자 | 점수 (인라인, id, class·가상클래스·속성, 태그) |
+|---|---|
+| `p` | (0, 0, 0, 1) |
+| `.box p` | (0, 0, 1, 1) |
+| `.c1.c2` | (0, 0, 2, 0) |
+| `#t` | (0, 1, 0, 0) |
+| `style="..."` (인라인) | (1, 0, 0, 0) |
+
+### 실측 — 네 개의 `<p>` 는 각각 무슨 색이 될까?
+
+```html
+<style>
+  #t      { color: red;   }   /* (0,1,0,0) */
+  .box p  { color: blue;  }   /* (0,0,1,1) */
+  p       { color: green; }   /* (0,0,0,1) */
+  .c1.c2  { color: black; }   /* (0,0,2,0) */
+</style>
+<div class="box">
+  <p id="t" class="c1 c2">A</p>
+  <p class="c1 c2">B</p>
+  <p>C</p>
+  <p style="color: gray">D</p>
+</div>
+```
+
+| 요소 | 걸리는 규칙 | 결과 (Chromium에서 `getComputedStyle` 로 실측) | 이유 |
+|---|---|---|---|
+| A | 4개 전부 | **red** | id가 있는 `#t` 가 압도 |
+| B | `.box p`, `p`, `.c1.c2` | **black** | class 2개(0,0,2,0) > class 1개 + 태그 1개(0,0,1,1) |
+| C | `.box p`, `p` | **blue** | (0,0,1,1) > (0,0,0,1) |
+| D | `.box p`, `p`, 인라인 | **gray** | 인라인 스타일이 가장 강함 |
+
+> 💡 **개발자 도구로 확인하기**: Elements 탭에서 요소를 선택하면 오른쪽 **Styles** 패널에 걸린 규칙이 **이기는 순서대로** 나오고,
+> 진 속성에는 ~~취소선~~이 그어집니다. "스타일이 안 먹어요"의 90%는 이 화면 하나로 해결됩니다.
+
+> ⚠️ 실무 권장: **스타일에는 class만 쓰고, id 선택자는 피하세요.** id는 점수가 너무 높아서, 나중에 class로 덮어쓰려면 `!important` 를 쓸 수밖에 없게 됩니다.
 
 ---
 
@@ -235,13 +294,129 @@ CSS에서 모든 요소는 다음 4개 영역으로 구성된 박스로 취급�
 | `rem` | 최상위(html) 요소의 font-size 기준 (실무에서 가장 선호) |
 | `vw` / `vh` | 브라우저 화면(viewport) 너비/높이 기준 |
 
+> 💡 4장의 질문 "`width: 300px` 인데 왜 344px?" 의 답: `content-box` 에서는 300(content) + 20×2(padding) + 2×2(border) = **344px**. `border-box` 면 **300px** 그대로입니다.
+
 ---
 
-## 9. 자주 하는 실수 체크리스트
+## 9. 반응형 — 화면 크기마다 다르게 (미디어 쿼리)
 
-- [ ] `box-sizing: border-box`를 빼먹고 width 계산에서 헷갈려함
-- [ ] class 이름과 id 이름을 혼동해서 선택자를 `#`/`.` 잘못 사용
-- [ ] float 사용 후 `clear` 처리를 안 해서 레이아웃이 깨짐
-- [ ] flex 컨테이너에 직접 `text-align`을 써서 정렬이 안 됨 (→ `justify-content`/`align-items` 사용해야 함)
-- [ ] CSS 우선순위(명시도, Specificity)를 몰라서 스타일이 적용 안 될 때 무작정 `!important` 사용
+휴대폰·태블릿·PC에서 모두 보기 좋게 만드는 것을 **반응형 웹**이라고 합니다. 핵심 도구는 `@media` 입니다.
+[샘플/JS/JS예시.html](./샘플/JS/JS예시.html) 에 실제로 들어 있는 코드입니다.
+
+```css
+.skill-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);   /* 기본: 4칸 */
+}
+
+/* 화면 너비가 600px 이하일 때만 적용 */
+@media (max-width: 600px) {
+  .skill-list {
+    grid-template-columns: repeat(2, 1fr); /* 좁으면 2칸 */
+  }
+}
+```
+
+### 실습 — 휴대폰 화면으로 보기
+1. JS예시.html을 열고 `F12` → 개발자 도구 왼쪽 위의 **기기 모양 아이콘**(Toggle device toolbar, `Ctrl+Shift+M`) 클릭
+2. 위쪽 너비를 600 → 601 → 599로 바꿔 보며 기술 스택이 4칸 ↔ 2칸으로 바뀌는 순간을 확인
+3. 01 문서의 `<meta name="viewport">` 를 지우고 다시 보면, 휴대폰 크기에서 화면이 통째로 축소되는 것도 확인해 보세요
+
+> 💡 **모바일 우선(Mobile First)**: 실무에서는 좁은 화면 스타일을 기본으로 쓰고 `@media (min-width: 768px)` 로 넓은 화면을 추가하는 방식도 많이 씁니다. 방향만 반대일 뿐 원리는 같습니다.
+
+---
+
+## 10. Bootstrap — 남이 만든 CSS 가져다 쓰기
+
+[Bootstrap](https://getbootstrap.com/)은 **미리 만들어진 class 모음**입니다. CSS를 직접 쓰지 않고 class 이름만 붙여서 화면을 만듭니다.
+공공·SI 프로젝트의 관리자 화면이나, 이 교육의 [스프링부트 자기소개서 앱](../Spring/SpringBoot/03_실습_자기소개서_만들기.md)·[React 앱](../Spring/Front-Back/README.md)도 Bootstrap을 씁니다.
+
+```html
+<!-- head 안에 CDN으로 연결 (샘플/CSS/04_bootstrap.html) -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- body에서는 class만 붙이면 됨 (샘플/CSS/05_bootstrap적용.html) -->
+<header class="bg-body-tertiary text-center py-5">   <!-- 배경색, 가운데 정렬, 위아래 padding -->
+  <div class="container">                           <!-- 가운데 정렬된 고정폭 상자 -->
+    ...
+```
+
+| class 예 | 뜻 |
+|---|---|
+| `container` | 화면 가운데에 적당한 폭으로 놓는 상자 |
+| `row` + `col-md-6` | 12칸 그리드 중 6칸 (md = 768px 이상에서만 나란히, 그 아래는 세로로 쌓임) |
+| `py-5`, `mt-3`, `ms-auto` | padding y축 5단계 / margin top 3단계 / margin start auto(오른쪽으로 밀기) |
+| `btn btn-primary` | 파란 기본 버튼 |
+| `text-center`, `fw-bold` | 가운데 정렬, 굵은 글씨 |
+
+| 비교 | 직접 작성한 CSS | Bootstrap |
+|---|---|---|
+| 속도 | 느림 | **빠름** |
+| 디자인 자유도 | **높음** | 낮음 ("어디서 본 듯한" 화면) |
+| 원리 이해 | **필수** | Bootstrap도 결국 flex/grid/미디어쿼리. 원리를 모르면 커스터마이즈에서 막힘 |
+| 외부 의존 | 없음 | CDN이 막힌 **폐쇄망**(공공기관 내부망 등)에서는 안 뜸 → 파일을 내려받아 프로젝트에 포함해야 함 |
+
+> ⚠️ CDN `<link>` 에 붙은 `integrity="sha384-..."` 는 **파일이 바뀌지 않았는지 검증하는 값**입니다. 버전을 바꿀 때 integrity를 그대로 두면 브라우저가 파일을 거부합니다. 공식 사이트의 코드를 통째로 복사하세요.
+
+---
+
+## 11. 실습 — 개발자 도구로 스타일 추적하기
+
+[샘플/CSS/02_flexbox.html](./샘플/CSS/02_flexbox.html) 을 열고 아래를 차례로 해 보세요.
+
+1. **Elements** 에서 아무 섹션이나 선택 → 오른쪽 **Styles** 에서 `padding` 값을 클릭해 숫자를 바꿔 보기 (방향키 ↑↓로 1씩)
+2. Styles 아래(또는 **Computed** 탭)의 **박스 모델 그림**에서 margin/border/padding/content 실제 크기 확인
+3. `display: flex` 옆의 **작은 flex 아이콘**을 클릭 → flexbox 편집기에서 `justify-content` 를 바꿔 보기
+4. 03_grid.html에서는 Elements 트리의 `grid` 배지를 클릭 → 화면에 **격자 선**이 겹쳐 보임
+5. 아무 규칙이나 체크박스를 꺼서, 그 규칙이 없으면 어떻게 되는지 확인
+
+> 💡 개발자 도구에서 바꾼 값은 새로고침하면 사라집니다. 마음에 드는 값을 찾았으면 **VS Code의 실제 파일에 옮겨 적으세요.**
+
+---
+
+## 12. 실무 연결
+
+| 상황 | 적용 |
+|---|---|
+| 유지보수 중 "이 버튼만 색이 이상해요" | Styles 패널에서 이긴 규칙의 **파일명:줄번호**를 클릭 → 어느 CSS 파일 몇 번째 줄인지 바로 찾기 |
+| 남이 짠 CSS를 덮어써야 할 때 | 같은 선택자를 **나중에 로드되는 파일**에 쓰거나, class를 하나 더 붙여 명시도를 살짝 올리기. `!important` 는 최후의 수단 |
+| 레거시 JSP 화면의 float 레이아웃 | 새로 짜지 말고 `clear`/`overflow` 원리만 이해하고 수정 (7-1) |
+| 내부망 배포 후 화면이 맨 HTML처럼 보임 | CDN 차단. Network 탭에서 css 파일이 **실패(빨간색)** 인지 확인 |
+
+---
+
+## 13. 함정
+
+| 증상 | 원인 | 해결 |
+|---|---|---|
+| width를 줬는데 더 넓게 나옴 | `box-sizing: content-box` (기본값) | `* { box-sizing: border-box; }` |
+| 스타일이 아예 안 먹음 | 선택자 철자 오류, `.`/`#` 혼동, CSS 파일 경로 오류 | Styles 패널에 규칙이 **보이기는 하는지** 먼저 확인. 안 보이면 연결 문제(Network 탭에서 css 404?) |
+| 규칙은 보이는데 취소선 | 다른 규칙에 명시도로 짐 | 3-1장. 이긴 규칙을 찾아 class로 조정 |
+| float 뒤에 부모 높이가 0 | float 요소는 부모가 높이를 계산하지 않음 | 부모에 clearfix(`::after` + `clear: both`) — 새 코드라면 flex로 |
+| flex 컨테이너에서 `text-align: center` 로는 상자가 안 가운데로 감 | text-align은 **글자** 정렬 | `justify-content` / `align-items` |
+| `!important` 가 여기저기 | 명시도 싸움을 힘으로 해결 | 한 번 쓰면 다음 사람은 `!important` 를 또 써야 함. 쓰기 전에 3-1장부터 |
+| CSS를 고쳤는데 화면이 그대로 | 브라우저 캐시 | `Ctrl+Shift+R` (강력 새로고침) 또는 개발자 도구 Network의 **Disable cache** 체크 |
+
+---
+
+## 체크리스트
+
+- [ ] CSS 적용 3가지 방법과, 실무에서 외부 파일을 쓰는 이유를 안다
+- [ ] 명시도 점수로 "어떤 규칙이 이기는지" 예측하고, 개발자 도구에서 취소선으로 확인해 봤다
+- [ ] `content-box` 와 `border-box` 에서 실제 너비가 어떻게 계산되는지 안다
+- [ ] 같은 페이지의 float / flexbox / grid 버전을 열어 비교해 봤고, 언제 무엇을 쓸지 말할 수 있다
+- [ ] `@media` 로 화면 너비에 따라 배치를 바꿔 봤다 (기기 모드 `Ctrl+Shift+M`)
+- [ ] Bootstrap의 장단점과 **폐쇄망에서 CDN이 안 되는 문제**를 안다
+
+➡️ 다음: [03. JavaScript — 동작과 서버 통신](./03_js.md)
+
+---
+
+## 참고 자료
+
+- [MDN — CSS](https://developer.mozilla.org/ko/docs/Web/CSS) — 공식 수준 레퍼런스 (1차 자료)
+- [MDN — 명시도(Specificity)](https://developer.mozilla.org/ko/docs/Web/CSS/Specificity)
+- [Bootstrap 공식 문서](https://getbootstrap.com/) — 제작팀 공식 문서 (영어)
+- [Flexbox Froggy](https://flexboxfroggy.com/#ko) · [Grid Garden](https://cssgridgarden.com/#ko) — 게임으로 레이아웃 연습
+- [TIL 정리 — 02_CSS기본](https://github.com/Vailish/TIL/blob/master/01_Language/02_HTML%26CSS/02_CSS%EA%B8%B0%EB%B3%B8.md) · [TIL 정리 — 03_flexbox](https://github.com/Vailish/TIL/blob/master/01_Language/02_HTML%26CSS/03_flexbox.md) — 강사 개인 정리 노트
 
